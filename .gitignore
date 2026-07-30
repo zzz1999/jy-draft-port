@@ -1,0 +1,18 @@
+.vs/
+.idea/
+.vscode/
+.dotnet_cli/
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.tmp
+*.bak
+.env
+
+# Native backend binaries are produced by build-native.ps1 / CI.
+src/JYDraftPort.App/tools/*.exe
+!src/JYDraftPort.App/tools/.gitkeep
+src/JYDraftPort.App/Resources/*.exe

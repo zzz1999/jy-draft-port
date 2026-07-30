@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>JYDraftPort</AssemblyName>
+    <RootNamespace>JYDraftPort.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>AnyCPU;x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <StartupObject>JYDraftPort.App.App</StartupObject>
+    <Company>zzz1999</Company>
+    <Authors>zzz1999</Authors>
+    <Product>JY DraftPort</Product>
+    <AssemblyTitle>JY DraftPort</AssemblyTitle>
+    <Description>Move Jianying drafts safely between encrypted and editable JSON.</Description>
+    <Copyright>Copyright (c) 2026 zzz1999</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JYDraftPort.Core\JYDraftPort.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('tools\jy-draftc.exe')">
+    <Content Include="tools\jy-draftc.exe">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>tools\jy-draftc.exe</TargetPath>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('Resources\jy-draftc.exe')">
+    <EmbeddedResource Include="Resources\jy-draftc.exe"
+                      LogicalName="JYDraftPort.Native.jy-draftc.exe" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('tools\jy-draftc.exe') and !Exists('Resources\jy-draftc.exe') and Exists('..\..\artifacts\native\jy-draftc.exe')">
+    <Content Include="..\..\artifacts\native\jy-draftc.exe"
+             Link="tools\jy-draftc.exe">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>tools\jy-draftc.exe</TargetPath>
+    </Content>
+  </ItemGroup>
+</Project>

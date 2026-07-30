@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>JYDraftPort.Core.Tests</AssemblyName>
+    <RootNamespace>JYDraftPort.Core.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JYDraftPort.Core\JYDraftPort.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="FakeBackend.txt"
+                      LogicalName="JYDraftPort.Native.jy-draftc.exe" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,1 @@
+This test resource intentionally is not an executable.

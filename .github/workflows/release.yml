@@ -1,0 +1,219 @@
+name: Build and release
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+concurrency:
+  group: build-and-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-latest
+
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      NUGET_XMLDOC_MODE: skip
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install MSYS2 MinGW-w64
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Compile the native helper
+        shell: pwsh
+        run: |
+          ./scripts/build-native.ps1 `
+            -CompilerPath "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\g++.exe" `
+            -OutputPath "artifacts/native/jy-draftc.exe"
+
+      - name: Stage the native helper for embedding
+        shell: pwsh
+        run: |
+          $source = "artifacts/native/jy-draftc.exe"
+          $destination = "src/JYDraftPort.App/Resources/jy-draftc.exe"
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+          Copy-Item -LiteralPath $source -Destination $destination -Force
+
+          $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+          $destinationHash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+          if ($sourceHash -ne $destinationHash) {
+            throw "The staged native helper does not match the compiled executable."
+          }
+
+      - name: Run the core test console
+        shell: pwsh
+        run: |
+          dotnet run `
+            --project "tests/JYDraftPort.Core.Tests/JYDraftPort.Core.Tests.csproj" `
+            --configuration Release
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "The core test console failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Publish the self-contained single-file application
+        shell: pwsh
+        run: |
+          dotnet publish "src/JYDraftPort.App/JYDraftPort.App.csproj" `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output "artifacts/publish" `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "dotnet publish failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Assemble release files
+        shell: pwsh
+        run: |
+          $releaseDirectory = "artifacts/release"
+          New-Item -ItemType Directory -Force -Path $releaseDirectory | Out-Null
+
+          $publishedExe = "artifacts/publish/JYDraftPort.exe"
+          if (-not (Test-Path -LiteralPath $publishedExe -PathType Leaf)) {
+            throw "The expected single-file executable was not produced: $publishedExe"
+          }
+
+          Copy-Item -LiteralPath $publishedExe `
+            -Destination "$releaseDirectory/JYDraftPort.exe" -Force
+          Copy-Item -LiteralPath "THIRD_PARTY_NOTICES.md" `
+            -Destination "$releaseDirectory/THIRD_PARTY_NOTICES.md" -Force
+          Copy-Item -LiteralPath "native/upstream/LICENSE" `
+            -Destination "$releaseDirectory/jy-draftc-LICENSE.txt" -Force
+          Copy-Item -LiteralPath "native/upstream/UPSTREAM_COMMIT" `
+            -Destination "$releaseDirectory/jy-draftc-UPSTREAM_COMMIT.txt" -Force
+
+          $hash = (Get-FileHash -LiteralPath "$releaseDirectory/JYDraftPort.exe" `
+            -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$releaseDirectory/SHA256SUMS.txt" `
+            -Value "$hash  JYDraftPort.exe" -Encoding ascii
+
+      - name: Upload the Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JYDraftPort-win-x64-${{ github.sha }}
+          path: artifacts/release/
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Download the Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: JYDraftPort-win-x64-${{ github.sha }}
+          path: artifacts/release
+
+      - name: Create or update the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $assets = @(
+            "artifacts/release/JYDraftPort.exe"
+            "artifacts/release/SHA256SUMS.txt"
+            "artifacts/release/THIRD_PARTY_NOTICES.md"
+            "artifacts/release/jy-draftc-LICENSE.txt"
+            "artifacts/release/jy-draftc-UPSTREAM_COMMIT.txt"
+          )
+
+          $isRollingBuild = "${{ github.ref }}" -eq "refs/heads/main"
+
+          if ($isRollingBuild) {
+            $sha = "${{ github.sha }}"
+            $shortSha = $sha.Substring(0, 12)
+            $tag = "build-$shortSha"
+
+            $rollingTags = @(
+              & gh api `
+                --paginate `
+                "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" `
+                --jq '.[] | select(.tag_name | startswith("build-")) | .tag_name'
+            )
+            if ($LASTEXITCODE -ne 0) {
+              throw "Listing previous rolling releases failed with exit code $LASTEXITCODE."
+            }
+
+            foreach ($rollingTag in $rollingTags) {
+              if ([string]::IsNullOrWhiteSpace($rollingTag)) {
+                continue
+              }
+
+              & gh release delete $rollingTag `
+                --cleanup-tag `
+                --yes `
+                --repo $env:GITHUB_REPOSITORY
+              if ($LASTEXITCODE -ne 0) {
+                throw "Deleting rolling release '$rollingTag' failed with exit code $LASTEXITCODE."
+              }
+            }
+
+            & gh release create $tag @assets `
+              --target $sha `
+              --title "Latest build ($shortSha)" `
+              --notes "Automated build from commit $sha on main." `
+              --repo $env:GITHUB_REPOSITORY
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Creating rolling release '$tag' failed with exit code $LASTEXITCODE."
+            }
+          }
+          else {
+            $tag = "${{ github.ref_name }}"
+            & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+            $releaseExists = $LASTEXITCODE -eq 0
+
+            if ($releaseExists) {
+              & gh release upload $tag @assets --clobber --repo $env:GITHUB_REPOSITORY
+            }
+            else {
+              & gh release create $tag @assets `
+                --verify-tag `
+                --generate-notes `
+                --title $tag `
+                --repo $env:GITHUB_REPOSITORY
+            }
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Creating or updating release '$tag' failed with exit code $LASTEXITCODE."
+            }
+          }

@@ -1,0 +1,31 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JYDraftPort.Core", "src\JYDraftPort.Core\JYDraftPort.Core.csproj", "{5C2466E5-7B92-432E-BDC0-E22918B37C50}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JYDraftPort.App", "src\JYDraftPort.App\JYDraftPort.App.csproj", "{7AE5E47B-D407-4409-82EA-5F12E0E48946}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JYDraftPort.Core.Tests", "tests\JYDraftPort.Core.Tests\JYDraftPort.Core.Tests.csproj", "{D92BEBC1-3CB4-452F-822D-9EB6787C4834}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5C2466E5-7B92-432E-BDC0-E22918B37C50}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C2466E5-7B92-432E-BDC0-E22918B37C50}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C2466E5-7B92-432E-BDC0-E22918B37C50}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C2466E5-7B92-432E-BDC0-E22918B37C50}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7AE5E47B-D407-4409-82EA-5F12E0E48946}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7AE5E47B-D407-4409-82EA-5F12E0E48946}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7AE5E47B-D407-4409-82EA-5F12E0E48946}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7AE5E47B-D407-4409-82EA-5F12E0E48946}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D92BEBC1-3CB4-452F-822D-9EB6787C4834}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D92BEBC1-3CB4-452F-822D-9EB6787C4834}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D92BEBC1-3CB4-452F-822D-9EB6787C4834}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D92BEBC1-3CB4-452F-822D-9EB6787C4834}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
+
